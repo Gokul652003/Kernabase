@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Plus, Settings2, Trash2 } from 'lucide-react';
 import { DataGrid } from './DataGrid';
 import { FilterBar } from './FilterBar';
+import { MoreMenu } from './MoreMenu';
 import { RefreshButton } from './RefreshButton';
 import type { ColumnInfo, RowFilter, RowSort } from '../types';
 
@@ -53,9 +54,9 @@ export function TableEditor({
   const to = Math.min(offset + limit, total);
 
   return (
-    <div className="flex flex-1 flex-col gap-3 overflow-hidden p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-medium text-text">
+    <div className="flex flex-1 flex-col gap-3 overflow-hidden p-3 md:p-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="min-w-0 truncate text-base font-medium text-text">
           {tableName ? (
             schema !== 'public' ? (
               <>
@@ -69,7 +70,7 @@ export function TableEditor({
             'Select a table'
           )}
         </h2>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           <RefreshButton onClick={onRefresh} busy={loading} disabled={!tableName} label="Refresh rows" showLabel />
           <button
             onClick={onInsertRow}
@@ -81,17 +82,18 @@ export function TableEditor({
           <button
             onClick={onEditTable}
             disabled={!tableName}
-            className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-text-dim transition hover:bg-overlay-3 hover:text-text disabled:opacity-40"
+            className="hidden items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-text-dim sm:flex transition hover:bg-overlay-3 hover:text-text disabled:opacity-40"
           >
             <Settings2 size={14} /> Edit table
           </button>
-          <button
-            onClick={onDeleteTable}
+          <MoreMenu
+            label="More table actions"
             disabled={!tableName}
-            className="flex items-center gap-1.5 rounded-md border border-danger/30 px-3 py-1.5 text-xs text-danger transition hover:bg-danger/10 disabled:opacity-40"
-          >
-            <Trash2 size={14} /> Delete table
-          </button>
+            items={[
+              { label: 'Edit table', icon: <Settings2 size={14} />, onSelect: onEditTable, className: 'sm:hidden' },
+              { label: 'Delete table', icon: <Trash2 size={14} />, onSelect: onDeleteTable, danger: true },
+            ]}
+          />
         </div>
       </div>
 
@@ -114,22 +116,22 @@ export function TableEditor({
         <div className="flex h-10 shrink-0 items-center justify-between text-xs">
           <span className="text-text-dim">
             Showing <strong className="font-mono font-medium text-text">{from}–{to}</strong> of{' '}
-            <strong className="font-mono font-medium text-text">{total}</strong> rows
+            <strong className="font-mono font-medium text-text">{total.toLocaleString('en-US')}</strong> rows
           </span>
           <div className="flex items-center gap-1">
             <button
               onClick={() => onPageChange(Math.max(0, offset - limit))}
               disabled={offset === 0}
-              className="flex h-7 w-7 items-center justify-center rounded-md border border-border text-text-subtle transition-colors hover:bg-surface-hover hover:text-text disabled:opacity-30"
+              className="flex h-9 w-9 items-center md:h-7 md:w-7 justify-center rounded-md border border-border text-text-subtle transition-colors hover:bg-surface-hover hover:text-text disabled:opacity-30"
             >
-              <ChevronLeft size={14} />
+              <ChevronLeft size={14} aria-label="Previous page" />
             </button>
             <button
               onClick={() => onPageChange(offset + limit)}
               disabled={offset + limit >= total}
-              className="flex h-7 w-7 items-center justify-center rounded-md border border-border text-text-subtle transition-colors hover:bg-surface-hover hover:text-text disabled:opacity-30"
+              className="flex h-9 w-9 items-center md:h-7 md:w-7 justify-center rounded-md border border-border text-text-subtle transition-colors hover:bg-surface-hover hover:text-text disabled:opacity-30"
             >
-              <ChevronRight size={14} />
+              <ChevronRight size={14} aria-label="Next page" />
             </button>
           </div>
         </div>

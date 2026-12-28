@@ -31,10 +31,11 @@ export function ThemeSwitcher({ preference, resolvedTheme, onChange }: ThemeSwit
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex h-6 w-6 items-center justify-center rounded-md text-text-subtle transition-colors hover:bg-overlay-3 hover:text-text"
-        title="Theme — click to change"
+        className="flex h-9 w-9 items-center md:h-7 md:w-7 justify-center rounded-md text-text-subtle transition-colors hover:bg-overlay-3 hover:text-text"
+        title="Change theme"
+        aria-label="Change theme"
       >
-        <CurrentIcon size={14} />
+        <CurrentIcon size={15} />
       </button>
       {open && (
         <div className="absolute right-0 top-full z-30 mt-1.5 w-40 rounded-md border border-border bg-bg shadow-2xl">

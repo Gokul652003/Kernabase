@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronsUpDown, KeyRound, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { TableSkeleton } from './Skeleton';
+import { displayCell, shortType } from '../lib/format';
 import type { ColumnInfo, RowSort } from '../types';
 
 interface DataGridProps {
@@ -96,7 +97,7 @@ export function DataGrid({
 
   return (
     <div className="flex flex-1 flex-col gap-2 overflow-hidden">
-      <p className="text-xs text-text-subtle">
+      <p className="hidden text-xs text-text-subtle sm:block">
         Double-click a cell to edit it in place, or use <Pencil size={11} className="inline align-text-top" /> to edit
         the whole row.
       </p>
@@ -132,7 +133,7 @@ export function DataGrid({
                       {c.is_primary_key && <KeyRound size={11} className="shrink-0 text-accent" />}
                       <span className="normal-case">{c.column_name}</span>
                       <span className="rounded bg-overlay-3 px-1 font-mono text-[10px] lowercase tracking-normal text-text-subtle">
-                        {c.data_type}
+                        {shortType(c.data_type)}
                       </span>
                       {active ? (
                         active.direction === 'asc' ? (
@@ -150,7 +151,9 @@ export function DataGrid({
                   </th>
                 );
               })}
-              <th className="w-16 px-3 py-3 text-right font-medium">Actions</th>
+              <th className="sticky right-0 w-16 bg-bg px-3 py-3">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -194,9 +197,11 @@ export function DataGrid({
                             }`}
                           />
                           <span className={`text-xs ${value ? 'text-text-dim' : 'text-text-subtle'}`}>
-                            {value ? 'Active' : 'Inactive'}
+                            {value ? 'true' : 'false'}
                           </span>
                         </div>
+                      ) : value === null || value === undefined ? (
+                        <span className="font-mono text-xs text-text-subtle">NULL</span>
                       ) : isUuidLike(c.data_type) ? (
                         <span className="font-mono text-xs text-info/90">{formatCell(value)}</span>
                       ) : isJsonLike(c.data_type) ? (
@@ -204,13 +209,13 @@ export function DataGrid({
                       ) : isPk ? (
                         <span className="font-mono text-xs text-text-dim">{formatCell(value)}</span>
                       ) : (
-                        formatCell(value)
+                        displayCell(value, c.data_type)
                       )}
                     </td>
                   );
                 })}
-                <td className="px-2 py-2.5">
-                  <div className="flex justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                <td className="sticky right-0 bg-bg px-2 py-2.5">
+                  <div className="flex justify-end gap-1 opacity-50 transition-opacity focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
                     <button
                       onClick={() => onEditRow(row)}
                       className="rounded p-1 text-text-subtle hover:bg-accent/10 hover:text-accent"

@@ -77,6 +77,20 @@ export interface ManagedProjectDraft {
 
 export type NewProjectDraft = ExistingProjectDraft | ManagedProjectDraft;
 
+export interface TableSummary {
+  schema: string;
+  name: string;
+  estimatedRows: number;
+  bytes: number;
+}
+
+export interface DatabaseOverview {
+  databaseBytes: number;
+  tableCount: number;
+  /** The largest tables only; `tableCount` covers all of them. */
+  tables: TableSummary[];
+}
+
 export interface ColumnInfo {
   column_name: string;
   data_type: string;

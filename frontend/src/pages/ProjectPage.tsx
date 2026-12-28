@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, Table2, TerminalSquare } from 'lucide-react';
 import { Header } from '../components/Header';
 import { Sidebar } from '../components/Sidebar';
+import { ProjectOverview } from '../components/ProjectOverview';
 import { TableEditor } from '../components/TableEditor';
 import { SqlEditor } from '../components/SqlEditor';
 import { PoliciesPanel } from '../components/PoliciesPanel';
@@ -59,6 +60,8 @@ export function ProjectPage() {
   const [insertModalOpen, setInsertModalOpen] = useState(false);
   const [alterTableOpen, setAlterTableOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<Record<string, unknown> | null>(null);
+  const [tablesOpen, setTablesOpen] = useState(false);
+  const closeTables = useCallback(() => setTablesOpen(false), []);
   const [tableLoading, setTableLoading] = useState(false);
   const [tablesLoading, setTablesLoading] = useState(true);
   const [schemasLoading, setSchemasLoading] = useState(true);
@@ -201,8 +204,9 @@ export function ProjectPage() {
     updateView({ schema: name === 'public' ? null : name, table: null, ...CLEARED_VIEW });
   }
 
-  function selectTable(name: string) {
-    updateView({ table: name, ...CLEARED_VIEW });
+  function selectTable(name: string, schema = currentSchema) {
+    setTablesOpen(false);
+    updateView({ schema: schema === 'public' ? null : schema, table: name, ...CLEARED_VIEW });
   }
 
   function handleFiltersChange(newFilters: RowFilter[]) {
@@ -381,6 +385,7 @@ export function ProjectPage() {
         themePreference={themePreference}
         resolvedTheme={resolvedTheme}
         onThemeChange={setThemePreference}
+        onShowTables={() => setTablesOpen(true)}
       />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar
@@ -388,31 +393,38 @@ export function ProjectPage() {
           currentTable={currentTable}
           loading={tablesLoading}
           onSelectTable={selectTable}
-          onNewTable={() => setModalOpen(true)}
+          onNewTable={() => {
+            setTablesOpen(false);
+            setModalOpen(true);
+          }}
           onRefresh={() => void loadTables()}
+          open={tablesOpen}
+          onClose={closeTables}
         />
 
-        <main className="flex flex-1 flex-col overflow-hidden">
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <div className="flex border-b border-border bg-bg">
             <button
               onClick={() => selectTab('editor')}
-              className={`flex items-center gap-1.5 border-b-2 px-5 py-3 text-sm font-medium ${
+              className={`flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm sm:px-5 font-medium ${
                 tab === 'editor' ? 'border-accent text-text' : 'border-transparent text-text-dim hover:text-text'
               }`}
             >
-              <Table2 size={14} /> Table Editor
+              <Table2 size={14} /> Table
+              <span className="-ml-0.5 hidden sm:inline">Editor</span>
             </button>
             <button
               onClick={() => selectTab('sql')}
-              className={`flex items-center gap-1.5 border-b-2 px-5 py-3 text-sm font-medium ${
+              className={`flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm sm:px-5 font-medium ${
                 tab === 'sql' ? 'border-accent text-text' : 'border-transparent text-text-dim hover:text-text'
               }`}
             >
-              <TerminalSquare size={14} /> SQL Editor
+              <TerminalSquare size={14} /> SQL
+              <span className="-ml-0.5 hidden sm:inline">Editor</span>
             </button>
             <button
               onClick={() => selectTab('policies')}
-              className={`flex items-center gap-1.5 border-b-2 px-5 py-3 text-sm font-medium ${
+              className={`flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm sm:px-5 font-medium ${
                 tab === 'policies' ? 'border-accent text-text' : 'border-transparent text-text-dim hover:text-text'
               }`}
             >
@@ -420,7 +432,18 @@ export function ProjectPage() {
             </button>
           </div>
 
-          {tab === 'editor' && (
+          {tab === 'editor' && !currentTable && (
+            <ProjectOverview
+              projectId={projectId}
+              projectName={projectName || '…'}
+              tables={tables}
+              tablesLoading={tablesLoading}
+              onSelectTable={selectTable}
+              onNewTable={() => setModalOpen(true)}
+              onOpenSql={() => selectTab('sql')}
+            />
+          )}
+          {tab === 'editor' && currentTable && (
             <TableEditor
               tableName={currentTable}
               schema={currentSchema}
@@ -444,7 +467,16 @@ export function ProjectPage() {
               onPageChange={handlePageChange}
             />
           )}
-          {tab === 'sql' && <SqlEditor onSchemaChange={loadTables} theme={resolvedTheme} projectId={projectId} />}
+          {tab === 'sql' && (
+            <SqlEditor
+              onSchemaChange={loadTables}
+              theme={resolvedTheme}
+              projectId={projectId}
+              schema={currentSchema}
+              tables={tables}
+              currentTable={currentTable}
+            />
+          )}
           {tab === 'policies' && <PoliciesPanel tableName={currentTable} schema={currentSchema} projectId={projectId} />}
         </main>
       </div>

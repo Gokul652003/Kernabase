@@ -1,33 +1,40 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
-import { sql } from '@codemirror/lang-sql';
-import { EditorView } from '@codemirror/view';
-import { Play } from 'lucide-react';
+import { PostgreSQL, sql } from '@codemirror/lang-sql';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { Prec } from '@codemirror/state';
+import { EditorView, keymap } from '@codemirror/view';
+import { tags } from '@lezer/highlight';
+import { History, Play } from 'lucide-react';
 import { api } from '../lib/api';
+import { clearHistory, deleteSaved, loadQueries, recordRun, saveQuery, starterQuery } from '../lib/queries';
+import { QueryLibraryPanel } from './QueryLibraryPanel';
 import { TableSkeleton } from './Skeleton';
-import type { SqlResult } from '../types';
+import type { SqlResult, TableInfo } from '../types';
 
-const darkEditorTheme = EditorView.theme(
-  {
-    '&': { backgroundColor: '#111114', height: '160px', fontSize: '13px' },
-    '.cm-content': { caretColor: '#10b981' },
-    '.cm-gutters': { backgroundColor: '#111114', color: '#6b7280', border: 'none' },
-    '.cm-activeLine': { backgroundColor: '#17171c' },
-    '.cm-activeLineGutter': { backgroundColor: '#17171c' },
-  },
-  { dark: true },
+// Colours come from the page's own variables, so both themes stay legible.
+const THEME_SPEC = {
+  '&': { backgroundColor: 'var(--color-surface)', color: 'var(--color-text)', height: '160px', fontSize: '13px' },
+  '.cm-content': { caretColor: 'var(--color-accent)', fontFamily: 'var(--font-mono)' },
+  '.cm-cursor': { borderLeftColor: 'var(--color-accent)' },
+  '.cm-gutters': { backgroundColor: 'var(--color-surface)', color: 'var(--color-text-subtle)', border: 'none' },
+  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--color-overlay-2)' },
+};
+const darkEditorTheme = EditorView.theme(THEME_SPEC, { dark: true });
+const lightEditorTheme = EditorView.theme(THEME_SPEC, { dark: false });
+
+const sqlColours = syntaxHighlighting(
+  HighlightStyle.define([
+    { tag: [tags.keyword, tags.operatorKeyword], color: 'var(--color-violet)' },
+    { tag: [tags.string, tags.special(tags.string)], color: 'var(--color-accent)' },
+    { tag: [tags.number, tags.bool, tags.null], color: 'var(--color-warn)' },
+    { tag: [tags.typeName, tags.standard(tags.name)], color: 'var(--color-info)' },
+    { tag: tags.comment, color: 'var(--color-text-subtle)', fontStyle: 'italic' },
+  ]),
 );
 
-const lightEditorTheme = EditorView.theme(
-  {
-    '&': { backgroundColor: '#f6f7f8', height: '160px', fontSize: '13px' },
-    '.cm-content': { caretColor: '#059669' },
-    '.cm-gutters': { backgroundColor: '#f6f7f8', color: '#8a94a0', border: 'none' },
-    '.cm-activeLine': { backgroundColor: '#eceef1' },
-    '.cm-activeLineGutter': { backgroundColor: '#eceef1' },
-  },
-  { dark: false },
-);
+// Stops the default binding, which would insert a blank line; the wrapper below runs the query.
+const runKey = Prec.highest(keymap.of([{ key: 'Mod-Enter', run: () => true }]));
 
 function formatCell(value: unknown): string {
   if (value === null || value === undefined) return '';
@@ -39,16 +46,25 @@ interface SqlEditorProps {
   onSchemaChange: () => void;
   theme: 'light' | 'dark';
   projectId: string;
+  schema: string;
+  tables: TableInfo[];
+  currentTable: string | null;
 }
 
-export function SqlEditor({ onSchemaChange, theme, projectId }: SqlEditorProps) {
-  const [query, setQuery] = useState('SELECT * FROM your_table LIMIT 100;');
+export function SqlEditor({ onSchemaChange, theme, projectId, schema, tables, currentTable }: SqlEditorProps) {
+  // Null until the user types, so the starter query can follow the table list as it loads.
+  const [edited, setEdited] = useState<string | null>(null);
+  const query = edited ?? starterQuery(schema, currentTable ?? tables[0]?.name ?? null);
+  const [library, setLibrary] = useState(() => loadQueries(projectId));
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [result, setResult] = useState<SqlResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
 
   async function run() {
-    if (!query.trim()) return;
+    if (!query.trim() || running) return;
+    setEdited(query);
+    setLibrary(recordRun(projectId, query));
     setRunning(true);
     setError(null);
     try {
@@ -63,17 +79,26 @@ export function SqlEditor({ onSchemaChange, theme, projectId }: SqlEditorProps) 
     }
   }
 
+  const extensions = useMemo(
+    () => [
+      sql({ dialect: PostgreSQL, schema: { [schema]: tables.map((t) => t.name) }, defaultSchema: schema }),
+      sqlColours,
+      runKey,
+    ],
+    [schema, tables],
+  );
+
   return (
-    <div className="flex flex-1 flex-col gap-3 overflow-hidden p-4">
+    <div className="flex flex-1 flex-col gap-3 overflow-hidden p-3 md:p-4">
       <div className="overflow-hidden rounded-lg border border-border">
         <CodeMirror
           value={query}
           height="160px"
           theme={theme === 'dark' ? darkEditorTheme : lightEditorTheme}
-          extensions={[sql()]}
-          onChange={(value) => setQuery(value)}
+          extensions={extensions}
+          onChange={(value) => setEdited(value)}
           onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') run();
+            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void run();
           }}
         />
       </div>
@@ -86,8 +111,14 @@ export function SqlEditor({ onSchemaChange, theme, projectId }: SqlEditorProps) 
         >
           <Play size={14} /> {running ? 'Running…' : 'Run'}
         </button>
-        <span className="text-xs text-text-subtle">⌘/Ctrl + Enter to run</span>
+        <span className="hidden text-xs text-text-subtle md:inline">⌘/Ctrl + Enter to run</span>
         {result && <span className="font-mono text-xs text-text-subtle">{result.rowCount} row(s)</span>}
+        <button
+          onClick={() => setLibraryOpen(true)}
+          className="ml-auto flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-text-dim transition hover:bg-overlay-3 hover:text-text"
+        >
+          <History size={14} /> Saved and recent
+        </button>
       </div>
 
       {error && (
@@ -106,7 +137,7 @@ export function SqlEditor({ onSchemaChange, theme, projectId }: SqlEditorProps) 
                 {result.fields.map((f) => (
                   <th
                     key={f}
-                    className="border-b border-border px-3 py-2 text-left text-[11px] font-medium uppercase tracking-wider text-text-dim"
+                    className="border-b border-border px-3 py-2 text-left text-xs font-medium text-text-dim"
                   >
                     {f}
                   </th>
@@ -118,7 +149,11 @@ export function SqlEditor({ onSchemaChange, theme, projectId }: SqlEditorProps) 
                 <tr key={i} className="hover:bg-overlay-1">
                   {result.fields.map((f) => (
                     <td key={f} className="max-w-[280px] truncate border-b border-border px-3 py-1.5">
-                      {formatCell(row[f])}
+                      {row[f] === null ? (
+                        <span className="font-mono text-xs text-text-subtle">NULL</span>
+                      ) : (
+                        formatCell(row[f])
+                      )}
                     </td>
                   ))}
                 </tr>
@@ -131,6 +166,21 @@ export function SqlEditor({ onSchemaChange, theme, projectId }: SqlEditorProps) 
           </div>
         )}
       </div>
+
+      {libraryOpen && (
+        <QueryLibraryPanel
+          library={library}
+          currentQuery={query}
+          onUse={(text) => {
+            setEdited(text);
+            setLibraryOpen(false);
+          }}
+          onSave={(name) => setLibrary(saveQuery(projectId, name, query))}
+          onDelete={(name) => setLibrary(deleteSaved(projectId, name))}
+          onClearHistory={() => setLibrary(clearHistory(projectId))}
+          onClose={() => setLibraryOpen(false)}
+        />
+      )}
     </div>
   );
 }

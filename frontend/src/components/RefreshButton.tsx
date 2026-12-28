@@ -27,11 +27,11 @@ export function RefreshButton({
       title={label}
       aria-label={label}
       className={`flex items-center gap-1.5 rounded-md border border-border text-text-subtle transition-colors hover:bg-overlay-3 hover:text-text disabled:opacity-40 ${
-        showLabel ? 'px-3 py-1.5 text-xs' : 'h-7 w-7 justify-center'
+        showLabel ? 'px-2.5 py-1.5 text-xs sm:px-3' : 'h-7 w-7 justify-center'
       } ${className}`}
     >
       <RefreshCw size={showLabel ? 14 : 13} className={busy ? 'animate-spin motion-reduce:animate-none' : ''} />
-      {showLabel && <span>{busy ? 'Refreshing…' : label}</span>}
+      {showLabel && <span className="hidden sm:inline">{busy ? 'Refreshing…' : label}</span>}
     </button>
   );
 }

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Database, Loader2 } from 'lucide-react';
+import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../lib/api';
 
@@ -44,30 +45,31 @@ export function SignupPage() {
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div>
-              <label className="mb-1 block text-xs text-text-subtle">Email</label>
+              <label htmlFor="email" className="mb-1 block text-xs text-text-dim">Email</label>
               <input
+                id="email"
                 type="email"
+                autoComplete="email"
                 required
                 autoFocus
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-text outline-none focus:border-accent"
+                className="w-full rounded-md border border-border-strong bg-bg px-3 py-2 text-sm text-text outline-none focus:border-accent"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-text-subtle">Password</label>
-              <input
-                type="password"
-                required
+              <label htmlFor="password" className="mb-1 block text-xs text-text-dim">Password</label>
+              <PasswordInput
+                id="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={setPassword}
                 placeholder="At least 8 characters"
-                className="w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-text outline-none focus:border-accent"
+                autoComplete="new-password"
               />
             </div>
 
-            {error && <p className="text-xs text-danger">{error}</p>}
+            {error && <p role="alert" className="text-xs text-danger">{error}</p>}
 
             <button
               type="submit"
