@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Filter, Plus, X } from 'lucide-react';
+import { ChevronDown, Filter, Plus, X } from 'lucide-react';
 import { FILTER_OPS, type ColumnInfo, type FilterOpValue, type RowFilter } from '../types';
 
 interface FilterBarProps {
@@ -14,6 +14,8 @@ function emptyCondition(columns: ColumnInfo[]): RowFilter {
 
 export function FilterBar({ columns, filters, onChange }: FilterBarProps) {
   const [draft, setDraft] = useState<RowFilter[]>(filters.length > 0 ? filters : [emptyCondition(columns)]);
+
+  const [open, setOpen] = useState(false);
 
   // Keep the draft in sync when filters are committed/cleared elsewhere (e.g. switching tables).
   useEffect(() => {
@@ -43,92 +45,106 @@ export function FilterBar({ columns, filters, onChange }: FilterBarProps) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-overlay-1 px-3 py-2.5">
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-text-dim">
-        <Filter size={13} className="text-text-subtle" />
-        Filter
-        {filters.length > 0 && (
-          <span className="rounded-full bg-accent/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent">
-            {filters.length}
-          </span>
-        )}
-      </span>
-
-      {draft.map((cond, idx) => {
-        const needsValue = cond.op !== 'is_null' && cond.op !== 'is_not_null';
-        return (
-          <div
-            key={idx}
-            className="flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1"
-          >
-            {idx > 0 && <span className="text-[10px] font-semibold text-text-subtle">AND</span>}
-            <select
-              value={cond.column}
-              onChange={(e) => updateAt(idx, { column: e.target.value })}
-              className="rounded bg-transparent font-mono text-[11px] text-text outline-none"
-            >
-              {columns.map((c) => (
-                <option key={c.column_name} value={c.column_name} className="bg-surface">
-                  {c.column_name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={cond.op}
-              onChange={(e) => updateAt(idx, { op: e.target.value as FilterOpValue })}
-              className="rounded bg-transparent text-[11px] text-text-dim outline-none"
-            >
-              {FILTER_OPS.map((o) => (
-                <option key={o.value} value={o.value} className="bg-surface">
-                  {o.label}
-                </option>
-              ))}
-            </select>
-            {needsValue && (
-              <input
-                value={cond.value}
-                onChange={(e) => updateAt(idx, { value: e.target.value })}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') apply();
-                }}
-                placeholder="value"
-                className="w-24 rounded bg-transparent font-mono text-[11px] text-accent outline-none placeholder:text-text-subtle"
-              />
-            )}
-            <button
-              onClick={() => removeAt(idx)}
-              disabled={draft.length === 1}
-              className="text-text-subtle transition-colors hover:text-text disabled:opacity-30"
-              title="Remove condition"
-            >
-              <X size={12} />
-            </button>
-          </div>
-        );
-      })}
-
+    <div>
+      {/* Small screens keep the conditions folded away so the rows get the space. */}
       <button
-        onClick={addCondition}
-        className="flex items-center gap-1 text-xs text-text-subtle transition-colors hover:text-accent"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-1.5 rounded-md border border-border bg-overlay-1 px-3 py-2 text-xs font-medium text-text-dim sm:hidden"
       >
-        <Plus size={13} /> Add condition
+        <Filter size={13} className="text-text-subtle" />
+        {filters.length > 0 ? `Filters (${filters.length} active)` : 'Filter rows'}
+        <ChevronDown size={14} className={`ml-auto transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
+      <div
+        className={`${open ? 'mt-2 flex' : 'hidden'} flex-wrap items-center gap-2 rounded-md border border-border bg-overlay-1 px-3 py-2.5 sm:mt-0 sm:flex`}
+      >
+        <span className="hidden items-center gap-1.5 text-xs sm:inline-flex font-medium text-text-dim">
+          <Filter size={13} className="text-text-subtle" />
+          Filter
+          {filters.length > 0 && (
+            <span className="rounded-full bg-accent/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent">
+              {filters.length}
+            </span>
+          )}
+        </span>
 
-      <div className="ml-auto flex items-center gap-2">
-        {filters.length > 0 && (
-          <button
-            onClick={clearAll}
-            className="flex items-center gap-1 rounded p-1 text-xs text-text-subtle hover:bg-overlay-3 hover:text-text"
-          >
-            <X size={12} /> Clear all
-          </button>
-        )}
+        {draft.map((cond, idx) => {
+          const needsValue = cond.op !== 'is_null' && cond.op !== 'is_not_null';
+          return (
+            <div
+              key={idx}
+              className="flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1"
+            >
+              {idx > 0 && <span className="text-[10px] font-semibold text-text-subtle">AND</span>}
+              <select
+                value={cond.column}
+                onChange={(e) => updateAt(idx, { column: e.target.value })}
+                className="rounded bg-transparent font-mono text-[11px] text-text outline-none"
+              >
+                {columns.map((c) => (
+                  <option key={c.column_name} value={c.column_name} className="bg-surface">
+                    {c.column_name}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={cond.op}
+                onChange={(e) => updateAt(idx, { op: e.target.value as FilterOpValue })}
+                className="rounded bg-transparent text-[11px] text-text-dim outline-none"
+              >
+                {FILTER_OPS.map((o) => (
+                  <option key={o.value} value={o.value} className="bg-surface">
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              {needsValue && (
+                <input
+                  value={cond.value}
+                  onChange={(e) => updateAt(idx, { value: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') apply();
+                  }}
+                  placeholder="value"
+                  className="w-24 rounded bg-transparent font-mono text-[11px] text-accent outline-none placeholder:text-text-subtle"
+                />
+              )}
+              <button
+                onClick={() => removeAt(idx)}
+                disabled={draft.length === 1}
+                className="text-text-subtle transition-colors hover:text-text disabled:opacity-30"
+                title="Remove condition"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          );
+        })}
+
         <button
-          onClick={apply}
-          className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-accent-fg transition hover:brightness-110"
+          onClick={addCondition}
+          className="flex items-center gap-1 text-xs text-text-subtle transition-colors hover:text-accent"
         >
-          Apply
+          <Plus size={13} /> Add condition
         </button>
+
+        <div className="ml-auto flex items-center gap-2">
+          {filters.length > 0 && (
+            <button
+              onClick={clearAll}
+              className="flex items-center gap-1 rounded p-1 text-xs text-text-subtle hover:bg-overlay-3 hover:text-text"
+            >
+              <X size={12} /> Clear all
+            </button>
+          )}
+          <button
+            onClick={apply}
+            className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-accent-fg transition hover:brightness-110"
+          >
+            Apply
+          </button>
+        </div>
       </div>
     </div>
   );

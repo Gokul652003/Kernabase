@@ -30,8 +30,8 @@ export function SchemaSwitcher({ schemas, currentSchema, onSelect, onNewSchema, 
         className="flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1 text-xs text-text-dim transition-colors hover:bg-surface-hover hover:text-text"
         title="Current schema — click to switch or create one"
       >
-        <Layers size={12} className="text-text-subtle" />
-        <span className="font-mono">{currentSchema}</span>
+        <Layers size={12} className="hidden text-text-subtle sm:block" />
+        <span className="max-w-24 truncate font-mono sm:max-w-48">{currentSchema}</span>
         <ChevronDown size={12} className="text-text-subtle" />
       </button>
       {open && (

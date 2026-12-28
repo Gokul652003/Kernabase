@@ -3,6 +3,7 @@ import type {
   AlterColumnPatch,
   AuthUser,
   ColumnInfo,
+  DatabaseOverview,
   NewColumnDraft,
   NewProjectDraft,
   PolicyInfo,
@@ -113,6 +114,9 @@ export const api = {
 
   deleteProject: (projectId: string) =>
     request<void>(`/projects/${encodeURIComponent(projectId)}`, { method: 'DELETE' }),
+
+  getOverview: (projectId: string) =>
+    request<DatabaseOverview>(`/projects/${encodeURIComponent(projectId)}/overview`),
 
   listSchemas: (projectId: string) => request<string[]>(`/projects/${encodeURIComponent(projectId)}/schemas`),
 
