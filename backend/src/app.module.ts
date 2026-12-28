@@ -34,6 +34,6 @@ import { TablesModule } from '@/tables/tables.module';
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
     // Order matters: the tenant scope must be open before any handler runs.
-    consumer.apply(HttpHardeningMiddleware, TenantContextMiddleware).forRoutes('*');
+    consumer.apply(HttpHardeningMiddleware, TenantContextMiddleware).forRoutes('{*splat}');
   }
 }
