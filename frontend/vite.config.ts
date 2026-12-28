@@ -7,7 +7,8 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:3001',
+        // The browser tests point this at their own backend.
+        target: process.env.API_TARGET ?? 'http://localhost:3001',
         changeOrigin: true,
       },
     },

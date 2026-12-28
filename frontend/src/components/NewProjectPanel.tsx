@@ -105,8 +105,9 @@ export function NewProjectPanel({ onClose, onCreate }: NewProjectPanelProps) {
         </div>
 
         <div>
-          <label className="mb-1 block text-xs text-text-subtle">Project name</label>
+          <label htmlFor="project-name" className="mb-1 block text-xs text-text-subtle">Project name</label>
           <input
+            id="project-name"
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}

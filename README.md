@@ -64,6 +64,23 @@ export STUDIO_SECRET='replace-with-another-long-random-value'
 docker compose up --build
 ```
 
+## Tests
+
+The database tests and the browser tests need a disposable PostgreSQL. Never point them at a real one:
+they create and drop databases, and change server-wide permissions.
+
+```bash
+docker run -d --rm --name kernabase-test -e POSTGRES_PASSWORD=test -p 55440:5432 postgres:16
+export TEST_DATABASE_URL=postgres://postgres:test@localhost:55440/postgres
+
+cd backend && npm test && npm run build     # the browser tests use this build
+cd ../frontend && npm test                  # unit tests, no database needed
+npx playwright install chromium             # once
+npm run test:e2e
+```
+
+GitHub runs all of these on every pull request, and images are published only after they pass.
+
 ## Notes / limitations
 
 - The SQL editor intentionally permits arbitrary SQL for an authenticated project owner. Queries are time- and response-bounded, but production deployments should still isolate tenant database roles and networks.

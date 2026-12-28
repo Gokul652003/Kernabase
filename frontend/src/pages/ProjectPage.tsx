@@ -52,6 +52,8 @@ export function ProjectPage() {
   const [projectName, setProjectName] = useState('');
   const [schemas, setSchemas] = useState<string[]>(['public']);
   const [tables, setTables] = useState<TableInfo[]>([]);
+  // Which schema `tables` lists: switching schema keeps the old list until the new one arrives.
+  const [tablesSchema, setTablesSchema] = useState<string | null>(null);
   const [columns, setColumns] = useState<ColumnInfo[]>([]);
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [total, setTotal] = useState(0);
@@ -133,7 +135,9 @@ export function ProjectPage() {
   const loadTables = useCallback(async () => {
     setTablesLoading(true);
     try {
-      setTables(await api.listTables(projectId, currentSchema));
+      const list = await api.listTables(projectId, currentSchema);
+      setTables(list);
+      setTablesSchema(currentSchema);
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -185,11 +189,11 @@ export function ProjectPage() {
   // A link to a table that has since been dropped (or renamed) should not leave the page
   // stuck on an error; drop it from the URL once the real table list is known.
   useEffect(() => {
-    if (tablesLoading || !currentTable || tables.length === 0) return;
+    if (tablesLoading || tablesSchema !== currentSchema || !currentTable || tables.length === 0) return;
     if (!tables.some((t) => t.name === currentTable)) {
       updateView({ table: null, ...CLEARED_VIEW }, { replace: true });
     }
-  }, [tablesLoading, tables, currentTable, updateView]);
+  }, [tablesLoading, tables, tablesSchema, currentSchema, currentTable, updateView]);
 
   function selectSchema(schema: string) {
     if (schema === currentSchema) return;

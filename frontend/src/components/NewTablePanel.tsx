@@ -84,8 +84,9 @@ export function NewTablePanel({ onClose, onCreate }: NewTablePanelProps) {
         </>
       }
     >
-      <label className="mb-1 block text-xs text-text-dim">Table name</label>
+      <label htmlFor="table-name" className="mb-1 block text-xs text-text-dim">Table name</label>
       <input
+        id="table-name"
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="e.g. users"
@@ -106,11 +107,13 @@ export function NewTablePanel({ onClose, onCreate }: NewTablePanelProps) {
                   value={col.name}
                   onChange={(e) => updateColumn(idx, { name: e.target.value })}
                   placeholder="column_name"
+                  aria-label={`Column ${idx + 1} name`}
                   className="min-w-0 flex-1 rounded-md border border-border bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
                 />
                 <select
                   value={col.type}
                   onChange={(e) => updateColumn(idx, { type: e.target.value as NewColumnDraft['type'] })}
+                  aria-label={`Column ${idx + 1} type`}
                   className="rounded-md border border-border bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
                 >
                   {ALLOWED_COLUMN_TYPES.map((t) => (
