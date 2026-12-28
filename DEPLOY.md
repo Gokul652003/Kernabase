@@ -169,9 +169,11 @@ REVOKE ALL ON DATABASE mydb FROM PUBLIC;
 GRANT CONNECT ON DATABASE mydb TO studio_app;
 GRANT ALL ON SCHEMA _studio TO studio_app;
 GRANT ALL ON ALL TABLES IN SCHEMA _studio TO studio_app;
+GRANT pg_signal_backend TO studio_app;
 ```
 
-`CREATEDB` and `CREATEROLE` are required for managed project provisioning. Then set
+`CREATEDB` and `CREATEROLE` are required for managed project provisioning, and
+`pg_signal_backend` lets the API stop overrunning queries. Then set
 `POSTGRES_USER`/`POSTGRES_PASSWORD` to that role and restart.
 
 ## 5. Back up

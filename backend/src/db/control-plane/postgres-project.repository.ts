@@ -89,8 +89,9 @@ export class PostgresProjectRepository implements ProjectRepository {
   async connectionInfo(projectId: string, userId: string): Promise<ProjectConnectionInfo | null> {
     const { rows } = await this.pool.query<{
       id: string; host: string; port: number; database: string; db_user: string; db_password: string;
+      is_managed: boolean;
     }>(
-      'SELECT id, host, port, database, db_user, db_password FROM _studio.projects WHERE id = $1 AND owner_id = $2',
+      'SELECT id, host, port, database, db_user, db_password, is_managed FROM _studio.projects WHERE id = $1 AND owner_id = $2',
       [projectId, userId],
     );
     const row = rows[0];
@@ -102,6 +103,7 @@ export class PostgresProjectRepository implements ProjectRepository {
       database: row.database,
       dbUser: row.db_user,
       dbPassword: decryptSecret(row.db_password, this.config.encryptionSecret),
+      isManaged: row.is_managed,
     };
   }
 
