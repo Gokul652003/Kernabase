@@ -1,6 +1,6 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import { z, ZodTypeAny } from 'zod';
+import { z } from 'zod';
 import { ALLOWED_COLUMN_TYPES } from '@/common/allowed-types';
 import { SchemasApplication } from '@/schemas/schemas-service.port';
 import { TablesApplication } from '@/tables/tables-service.port';
@@ -50,7 +50,7 @@ interface ToolDef<Args = never> {
  * with different shapes can live in one array. `never` as the erased type makes the
  * single `as never` in `CallToolRequestSchema` the only unchecked step in the file.
  */
-function defineTool<Schema extends ZodTypeAny>(
+function defineTool<Schema extends z.ZodType>(
   def: Omit<ToolDef<z.infer<Schema>>, 'argsSchema'> & { argsSchema: Schema },
 ): ToolDef {
   return def as unknown as ToolDef;
@@ -342,7 +342,7 @@ const TOOLS: ToolDef[] = [
       properties: { table: { type: 'string' }, schema: { type: 'string' }, values: { type: 'object' } },
       required: ['table', 'values'],
     },
-    argsSchema: z.object({ table: z.string(), schema: z.string().optional(), values: z.record(z.unknown()) }),
+    argsSchema: z.object({ table: z.string(), schema: z.string().optional(), values: z.record(z.string(), z.unknown()) }),
     run: ({ tables }, args) => tables.insertRow(args.table, args.values, args.schema),
   }),
   defineTool({
@@ -362,8 +362,8 @@ const TOOLS: ToolDef[] = [
     argsSchema: z.object({
       table: z.string(),
       schema: z.string().optional(),
-      pk: z.record(z.unknown()),
-      values: z.record(z.unknown()),
+      pk: z.record(z.string(), z.unknown()),
+      values: z.record(z.string(), z.unknown()),
     }),
     run: ({ tables }, args) => tables.updateRow(args.table, args.pk, args.values, args.schema),
   }),
@@ -377,7 +377,7 @@ const TOOLS: ToolDef[] = [
       properties: { table: { type: 'string' }, schema: { type: 'string' }, pk: { type: 'object' } },
       required: ['table', 'pk'],
     },
-    argsSchema: z.object({ table: z.string(), schema: z.string().optional(), pk: z.record(z.unknown()) }),
+    argsSchema: z.object({ table: z.string(), schema: z.string().optional(), pk: z.record(z.string(), z.unknown()) }),
     run: async ({ tables }, args) => {
       await tables.deleteRow(args.table, args.pk, args.schema);
       return { deleted: true };

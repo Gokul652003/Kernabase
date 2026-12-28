@@ -72,6 +72,19 @@ describe('HTTP surface', () => {
     assert.ok(response.headers['ratelimit-limit']);
   });
 
+  test('login and signup have their own, stricter rate limit', async () => {
+    const limitOf = async (method: 'get' | 'post', path: string) => {
+      const response = await request(app.getHttpServer())[method](path);
+      return Number(response.headers['ratelimit-limit']);
+    };
+    const { globalRateLimit, authRateLimit } = app.get(AppConfig).http;
+    assert.ok(authRateLimit < globalRateLimit);
+    assert.equal(await limitOf('post', '/api/auth/login'), authRateLimit);
+    assert.equal(await limitOf('post', '/api/auth/signup'), authRateLimit);
+    assert.equal(await limitOf('post', '/api/auth/LOGIN/?x=1'), authRateLimit, 'spelled differently');
+    assert.equal(await limitOf('get', '/api/health/live'), globalRateLimit);
+  });
+
   test('a caller-supplied request id is echoed back for tracing', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/health/live')

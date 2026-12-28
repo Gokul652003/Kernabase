@@ -23,7 +23,10 @@ export class HttpHardeningMiddleware implements NestMiddleware {
     res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
 
     const now = Date.now();
-    const isAuth = req.path === '/api/auth/login' || req.path === '/api/auth/signup';
+    // Not req.path: Express strips the mount path from it, so here it is always "/".
+    // Routing ignores case and a trailing slash, so this has to as well.
+    const path = (req.originalUrl.split('?')[0] ?? '').toLowerCase().replace(/\/+$/, '');
+    const isAuth = path === '/api/auth/login' || path === '/api/auth/signup';
     const limit = isAuth ? this.config.http.authRateLimit : this.config.http.globalRateLimit;
     const key = `${isAuth ? 'auth' : 'global'}:${req.ip}`;
     let entry = this.windows.get(key);
