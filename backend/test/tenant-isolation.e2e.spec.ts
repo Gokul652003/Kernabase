@@ -44,6 +44,7 @@ const PROJECT_ROUTES: Record<string, object | undefined> = {
   'POST /api/projects/:projectId/mcp-token': undefined,
   'DELETE /api/projects/:projectId/mcp-token': undefined,
   'PUT /api/projects/:projectId/mcp-permissions': { allowWrite: true, allowSchema: true },
+  'GET /api/projects/:projectId/overview': undefined,
   'GET /api/projects/:projectId/tables': undefined,
   'POST /api/projects/:projectId/tables': { name: 'planted', columns: [{ name: 'id', type: 'integer' }] },
   'DELETE /api/projects/:projectId/tables/:table': undefined,
@@ -191,6 +192,38 @@ describe('tenant isolation', { skip: url ? false : 'TEST_DATABASE_URL is not set
   test('a user sees only their own projects', async () => {
     const response = await send('get', '/api/projects', bob.token).expect(200);
     assert.deepEqual(response.body.map((project: { id: string }) => project.id), [bob.projectId]);
+  });
+
+  test('the overview describes only the project’s own tables', async () => {
+    const overview = (tenant: Tenant) =>
+      send('get', `/api/projects/${tenant.projectId}/overview`, tenant.token).expect(200);
+    await sql(bob, 'CREATE SCHEMA extra; CREATE TABLE extra.logs AS SELECT generate_series(1, 5000) AS n; ANALYZE extra.logs')
+      .expect(201);
+    try {
+      const { body } = await overview(bob);
+      assert.equal(body.tableCount, 2);
+      assert.ok(body.databaseBytes > 0);
+      // Largest first, across every schema.
+      assert.deepEqual(body.tables.map((t: { schema: string; name: string }) => `${t.schema}.${t.name}`),
+        ['extra.logs', 'public.notes']);
+      assert.equal(body.tables[0].estimatedRows, 5000);
+      assert.ok(body.tables[0].bytes > body.tables[1].bytes);
+    } finally {
+      await sql(bob, 'DROP SCHEMA extra CASCADE');
+    }
+    assert.deepEqual((await overview(alice)).body.tables.map((t: { name: string }) => t.name), ['notes']);
+  });
+
+  test('the overview of an empty database has a size and no tables', async () => {
+    const created = await send('post', '/api/projects/managed', bob.token, { name: 'empty' }).expect(201);
+    const path = `/api/projects/${created.body.project.id}`;
+    try {
+      const { body } = await send('get', `${path}/overview`, bob.token).expect(200);
+      assert.deepEqual({ ...body, databaseBytes: 0 }, { databaseBytes: 0, tableCount: 0, tables: [] });
+      assert.ok(body.databaseBytes > 0);
+    } finally {
+      await send('delete', path, bob.token).expect(200);
+    }
   });
 
   test('stored credentials are never included in a project', async () => {

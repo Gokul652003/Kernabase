@@ -1,6 +1,6 @@
 import { CreateTableDto } from '@/tables/dto/create-table.dto';
 import { AddColumnRequest, AlterColumnRequest } from '@/tables/alter-table.builder';
-import { ColumnInfo, RowFilter, RowSort, RowsResponse, TableInfo } from '@/tables/tables.types';
+import { ColumnInfo, DatabaseOverview, RowFilter, RowSort, RowsResponse, TableInfo } from '@/tables/tables.types';
 
 export const TABLES_APPLICATION = Symbol('TABLES_APPLICATION');
 
@@ -18,6 +18,7 @@ export interface ListRowsOptions {
 }
 
 export interface TablesApplication {
+  overview(): Promise<DatabaseOverview>;
   listTables(schema?: string): Promise<TableInfo[]>;
   createTable(dto: CreateTableDto, schema?: string): Promise<void>;
   dropTable(table: string, schema?: string): Promise<void>;

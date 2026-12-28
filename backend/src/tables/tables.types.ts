@@ -2,6 +2,22 @@ export interface TableInfo {
   name: string;
 }
 
+export interface TableSummary {
+  schema: string;
+  name: string;
+  /** PostgreSQL's own estimate; counting exactly would scan every table. */
+  estimatedRows: number;
+  /** Data, indexes and out-of-line storage together. */
+  bytes: number;
+}
+
+export interface DatabaseOverview {
+  databaseBytes: number;
+  tableCount: number;
+  /** The largest tables across every schema, capped so a huge catalogue stays cheap to send. */
+  tables: TableSummary[];
+}
+
 export interface ColumnInfo {
   column_name: string;
   data_type: string;

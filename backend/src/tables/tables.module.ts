@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { OverviewController } from '@/tables/overview.controller';
 import { TablesController } from '@/tables/tables.controller';
 import { TablesService } from '@/tables/tables.service';
 import { TenantDatabaseModule } from '@/db/tenant/tenant-database.module';
@@ -8,7 +9,7 @@ import { TABLES_APPLICATION } from '@/tables/tables-service.port';
 
 @Module({
   imports: [TenantDatabaseModule, AuthSecurityModule],
-  controllers: [TablesController],
+  controllers: [OverviewController, TablesController],
   providers: [TablesService, TableMetadataService, { provide: TABLES_APPLICATION, useExisting: TablesService }],
   exports: [TABLES_APPLICATION, TableMetadataService],
 })

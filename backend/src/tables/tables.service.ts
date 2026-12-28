@@ -14,10 +14,11 @@ import {
   buildRenameTable,
 } from '@/tables/alter-table.builder';
 import { TableMetadataService } from '@/tables/table-metadata.service';
-import { ColumnInfo, encodeRowCursor, RowsResponse, TableInfo } from '@/tables/tables.types';
+import { ColumnInfo, DatabaseOverview, encodeRowCursor, RowsResponse, TableInfo, TableSummary } from '@/tables/tables.types';
 import { ListRowsOptions, TablesApplication } from '@/tables/tables-service.port';
 
 const INTEGER_TYPES = ['integer', 'bigint', 'smallint'];
+const OVERVIEW_TABLE_LIMIT = 50;
 
 @Injectable()
 export class TablesService implements TablesApplication {
@@ -35,6 +36,36 @@ export class TablesService implements TablesApplication {
 
   private async requireTable(table: string, schema: string): Promise<void> {
     if (!(await this.metadata.exists(table, schema))) throw ApplicationError.notFound('Table not found');
+  }
+
+  async overview(): Promise<DatabaseOverview> {
+    // reltuples is -1 until the table is first analyzed; the live counter covers that gap.
+    // Sizes are cast because bigint reaches JavaScript as a string.
+    const { rows } = await this.db.query<TableSummary & { databaseBytes: number; tableCount: number }>(
+      `SELECT pg_database_size(current_database())::float8 AS "databaseBytes",
+              t.schema, t.name, t."estimatedRows", t.bytes, coalesce(t."tableCount", 0) AS "tableCount"
+       FROM (SELECT 1) AS always
+       LEFT JOIN (
+         SELECT n.nspname AS schema, c.relname AS name,
+                (CASE WHEN c.reltuples < 0 THEN coalesce(pg_stat_get_live_tuples(c.oid), 0) ELSE c.reltuples END)::float8
+                  AS "estimatedRows",
+                coalesce(pg_total_relation_size(c.oid), 0)::float8 AS bytes,
+                (count(*) OVER ())::int AS "tableCount"
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema', '_studio')
+           AND n.nspname NOT LIKE 'pg\\_toast%' AND n.nspname NOT LIKE 'pg\\_temp%'
+         ORDER BY bytes DESC, schema, name
+         LIMIT ${OVERVIEW_TABLE_LIMIT}
+       ) AS t ON true
+       ORDER BY t.bytes DESC, t.schema, t.name`,
+    );
+    return {
+      databaseBytes: rows[0]?.databaseBytes ?? 0,
+      tableCount: rows[0]?.tableCount ?? 0,
+      // An empty database still yields one row, carrying only its size.
+      tables: rows.filter((row) => row.name !== null)
+        .map(({ schema, name, estimatedRows, bytes }) => ({ schema, name, estimatedRows, bytes })),
+    };
   }
 
   async listTables(schema?: string): Promise<TableInfo[]> {
