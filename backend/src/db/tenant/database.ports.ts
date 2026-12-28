@@ -7,6 +7,8 @@ export interface ProjectConnectionInfo {
   database: string;
   dbUser: string;
   dbPassword: string;
+  /** Provisioned by the studio, so it lives on the studio's own PostgreSQL server. */
+  isManaged: boolean;
 }
 
 export const PROJECT_CONNECTION_READER = Symbol('PROJECT_CONNECTION_READER');

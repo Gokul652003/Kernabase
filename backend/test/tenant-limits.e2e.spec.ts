@@ -26,6 +26,7 @@ describe('tenant query limits', { skip: url ? false : 'TEST_DATABASE_URL is not 
   let db: TenantDatabaseService;
   let sql: SqlService;
   let observer: Client;
+  let managed: SqlService;
 
   const inTenant = <T>(work: () => Promise<T>): Promise<T> => new Promise((resolve, reject) => {
     const request = { params: { projectId: 'p1' }, user: { userId: 'u1', email: '' } };
@@ -51,7 +52,10 @@ describe('tenant query limits', { skip: url ? false : 'TEST_DATABASE_URL is not 
   before(async () => {
     const target = new URL(url!);
     const config = {
-      postgres: { max: 1 },
+      postgres: {
+        host: target.hostname, port: Number(target.port), user: target.username,
+        password: target.password, database: target.pathname.slice(1), max: 1,
+      },
       tenantPools: {
         maxPools: 5, maxConnectionsPerPool: 1, connectionBudget: 5, poolIdleTtlMs: 60_000,
         sweepIntervalMs: 60_000, connectionTimeoutMs: 3000, connectionIdleTimeoutMs: 30_000,
@@ -64,17 +68,28 @@ describe('tenant query limits', { skip: url ? false : 'TEST_DATABASE_URL is not 
     db = new TenantDatabaseService(registry, {
       getConnectionInfo: async () => ({
         id: 'p1', host: target.hostname, port: Number(target.port), database: target.pathname.slice(1),
-        dbUser: target.username, dbPassword: target.password,
+        dbUser: target.username, dbPassword: target.password, isManaged: false,
       }),
     }, config);
     sql = new SqlService(db, config);
     observer = new Client({ connectionString: url });
     await observer.connect();
+
+    await observer.query("CREATE ROLE limits_tenant LOGIN PASSWORD 'original'");
+    await observer.query('CREATE DATABASE limits_tenant OWNER limits_tenant');
+    managed = new SqlService(new TenantDatabaseService(registry, {
+      getConnectionInfo: async () => ({
+        id: 'p2', host: target.hostname, port: Number(target.port), database: 'limits_tenant',
+        dbUser: 'limits_tenant', dbPassword: 'original', isManaged: true,
+      }),
+    }, config), config);
   });
 
   after(async () => {
-    await observer?.end();
     await registry?.onModuleDestroy();
+    await observer?.query('DROP DATABASE IF EXISTS limits_tenant WITH (FORCE)');
+    await observer?.query('DROP ROLE IF EXISTS limits_tenant');
+    await observer?.end();
   });
 
   test('a query returning too many rows is cut off instead of being read to the end', async () => {
@@ -121,6 +136,14 @@ describe('tenant query limits', { skip: url ? false : 'TEST_DATABASE_URL is not 
         BEGIN PERFORM pg_sleep(1); EXCEPTION WHEN query_canceled THEN NULL; END;
       END LOOP; END $$ /* swallows-cancel */`), /time limit/);
     await assertStopped('swallows-cancel');
+  });
+
+  test('changing the project password does not protect a query from being stopped', async () => {
+    // COMMIT makes the new password take effect before the query is due to be stopped.
+    await assert.rejects(() => inTenant(() => managed.run(`SET statement_timeout = 0;
+      ALTER ROLE limits_tenant PASSWORD 'changed'; COMMIT;
+      SELECT pg_sleep(12) /* password-changed */`)), /time limit/);
+    await assertStopped('password-changed');
   });
 
   test('settings changed in the SQL editor do not reach later queries', async () => {

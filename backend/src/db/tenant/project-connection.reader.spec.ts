@@ -5,7 +5,7 @@ import type { ProjectRepository } from '@/db/control-plane/control-plane.ports';
 import { ProjectConnectionReaderAdapter } from '@/db/tenant/project-connection.reader';
 
 const CONNECTION = {
-  id: 'project-1', host: 'localhost', port: 5432, database: 'tenant', dbUser: 'tenant', dbPassword: 'secret',
+  id: 'project-1', host: 'localhost', port: 5432, database: 'tenant', dbUser: 'tenant', dbPassword: 'secret', isManaged: false,
 };
 
 function reader(connectionInfo: ProjectRepository['connectionInfo']) {

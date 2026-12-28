@@ -128,6 +128,7 @@ REVOKE ALL ON DATABASE mydb FROM PUBLIC;
 GRANT CONNECT ON DATABASE mydb TO studio_app;
 GRANT ALL ON SCHEMA _studio TO studio_app;
 GRANT ALL ON ALL TABLES IN SCHEMA _studio TO studio_app;
+GRANT pg_signal_backend TO studio_app;
 ```
 
 Managed provisioning additionally needs `CREATEDB` and `CREATEROLE`; grant those to the
@@ -138,8 +139,10 @@ revoked from `PUBLIC` at creation so one tenant role cannot open another's datab
 
 - HTTP requests have bounded bodies, security headers, request IDs, structured completion logs,
   and per-instance fixed-window rate limits. Enforce a shared limit at the ingress for a replica set.
-- Tenant connections enforce PostgreSQL `statement_timeout` and
-  `idle_in_transaction_session_timeout`; raw SQL responses also have row and byte caps.
+- Tenant connections set PostgreSQL `statement_timeout` and `idle_in_transaction_session_timeout`,
+  but SQL can change those, so `guarded-query.ts` also enforces time and size limits from this side.
+  Overrunning backends are terminated: through the control-plane connection for managed projects
+  (this needs `pg_signal_backend`), and with the project's own login for connected ones.
 - `/api/health/live` checks the process, `/api/health/ready` checks the control database and returns
   HTTP 503 when unavailable, and `/api/health/metrics` exposes low-cardinality Prometheus gauges.
 - Large table scans should use the single-primary-key cursor API with `includeTotal=false`.

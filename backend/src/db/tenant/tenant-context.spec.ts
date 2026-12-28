@@ -43,13 +43,13 @@ test('the pool promise is memoized per request, not per process', async () => {
   const outer = await runInTenantContext(request('project-1', 'user-1'), async () => {
     const context = getTenantContext();
     assert.ok(context);
-    context.poolPromise = Promise.resolve('pool-1' as never);
+    context.connectionPromise = Promise.resolve('pool-1' as never);
     await Promise.resolve();
-    return getTenantContext()?.poolPromise;
+    return getTenantContext()?.connectionPromise;
   });
   assert.equal(await outer, 'pool-1');
 
   await runInTenantContext(request('project-2', 'user-2'), async () => {
-    assert.equal(getTenantContext()?.poolPromise, undefined, 'a new request starts with no pool');
+    assert.equal(getTenantContext()?.connectionPromise, undefined, 'a new request starts with no pool');
   });
 });

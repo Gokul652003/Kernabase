@@ -1,11 +1,13 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Client, Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
+import { Client, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { ApplicationError } from '@/common/errors/application.error';
 import { AppConfig } from '@/config/app-config.service';
 import { ConnectionRegistry } from '@/db/tenant/connection-registry.service';
-import { PROJECT_CONNECTION_READER, ProjectConnectionReader, ProjectDatabase } from '@/db/tenant/database.ports';
+import {
+  PROJECT_CONNECTION_READER, ProjectConnectionInfo, ProjectConnectionReader, ProjectDatabase,
+} from '@/db/tenant/database.ports';
 import { runGuarded } from '@/db/tenant/guarded-query';
-import { getTenantContext } from '@/db/tenant/tenant-context';
+import { getTenantContext, type TenantConnection } from '@/db/tenant/tenant-context';
 import { quoteIdentifier } from '@/db/sql.util';
 
 type GuardedRun = <T extends QueryResultRow = QueryResultRow>(
@@ -33,25 +35,25 @@ export class TenantDatabaseService implements ProjectDatabase {
     private readonly config: AppConfig,
   ) {}
 
-  private resolvePool(): Promise<Pool> {
+  private resolveConnection(): Promise<TenantConnection> {
     const context = getTenantContext();
     if (!context) {
       throw new Error('Tenant database used outside a request scope');
     }
-    if (!context.poolPromise) {
-      context.poolPromise = this.openPool();
+    if (!context.connectionPromise) {
+      context.connectionPromise = this.openConnection();
     }
-    return context.poolPromise;
+    return context.connectionPromise;
   }
 
-  private async openPool(): Promise<Pool> {
+  private async openConnection(): Promise<TenantConnection> {
     const context = getTenantContext();
     const projectId = context?.request.params?.['projectId'];
     if (!projectId) {
       throw ApplicationError.badRequest('This endpoint must be called under a project route');
     }
     const info = await this.projects.getConnectionInfo(projectId, context?.request.user?.userId);
-    return this.registry.getProjectPool(info);
+    return { pool: this.registry.getProjectPool(info), info };
   }
 
   async query<T extends QueryResultRow = QueryResultRow>(text: string, params?: unknown[]): Promise<QueryResult<T>> {
@@ -82,7 +84,8 @@ export class TenantDatabaseService implements ProjectDatabase {
 
   /** Lends out one connection whose every query is time- and size-limited. */
   private async withClient<T>(work: (run: GuardedRun) => Promise<T>, options?: { discard: boolean }): Promise<T> {
-    const pool = await this.resolvePool();
+    const connection = await this.resolveConnection();
+    const { pool } = connection;
     const client = await pool.connect();
     let broken = false;
     // A checked-out client has no 'error' listener of its own, and an unhandled one would
@@ -97,7 +100,7 @@ export class TenantDatabaseService implements ProjectDatabase {
         // The wire format can be somewhat larger than the JSON it becomes.
         maxBytes: this.config.sqlMaxResponseBytes * 2,
         maxRows,
-      }, () => { void this.terminate(pool, client); }).catch((error: unknown) => {
+      }, () => { void this.terminate(connection, client); }).catch((error: unknown) => {
         // Only a limit raises these here, and it has already destroyed the socket.
         if (error instanceof ApplicationError) broken = true;
         throw error;
@@ -117,8 +120,10 @@ export class TenantDatabaseService implements ProjectDatabase {
    * Ends a backend from a second connection. Terminate rather than cancel, because a
    * query can catch a cancellation and carry on.
    */
-  private async terminate(pool: Pool, client: PoolClient): Promise<void> {
+  private async terminate({ pool, info }: TenantConnection, client: PoolClient): Promise<void> {
     const { processID } = client as unknown as { processID: number };
+    if (info.isManaged && await this.terminateAsAdmin(info, processID)) return;
+
     const killer = new Client(pool.options);
     killer.on('error', () => {});
     try {
@@ -128,6 +133,28 @@ export class TenantDatabaseService implements ProjectDatabase {
       this.logger.error(`Could not stop overrunning query (pid ${processID}): ${(error as Error).message}`);
     } finally {
       await killer.end().catch(() => {});
+    }
+  }
+
+  /**
+   * Ends a managed project's backend through the control-plane connection, because the
+   * project's own login may no longer work: its owner can change the password from SQL.
+   *
+   * Never used for a connected project. Its process ids belong to another server, where
+   * the same number here would be someone else's session. Matching on database and role
+   * guards against that, and against an id reused since.
+   */
+  private async terminateAsAdmin(info: ProjectConnectionInfo, processID: number): Promise<boolean> {
+    try {
+      const { rows } = await this.registry.getControlPlanePool().query<{ stopped: boolean }>(
+        `SELECT pg_terminate_backend(pid) AS stopped FROM pg_stat_activity
+         WHERE pid = $1 AND datname = $2 AND usename = $3`,
+        [processID, info.database, info.dbUser],
+      );
+      return rows[0]?.stopped === true;
+    } catch (error) {
+      this.logger.warn(`Admin connection could not stop pid ${processID}: ${(error as Error).message}`);
+      return false;
     }
   }
 }

@@ -23,7 +23,7 @@ function config(overrides: Record<string, number> = {}): AppConfig {
 }
 
 function info(id: string, password = 'secret'): ProjectConnectionInfo {
-  return { id, host: 'localhost', port: 1, database: id, dbUser: id, dbPassword: password };
+  return { id, host: 'localhost', port: 1, database: id, dbUser: id, dbPassword: password, isManaged: false };
 }
 
 test('the tenant pool cache is bounded and evicts the least recently used pool', async () => {

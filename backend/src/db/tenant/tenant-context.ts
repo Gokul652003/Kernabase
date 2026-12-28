@@ -1,6 +1,12 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { Pool } from 'pg';
 import { AuthedRequest } from '@/common/http/authed-request';
+import { ProjectConnectionInfo } from '@/db/tenant/database.ports';
+
+export interface TenantConnection {
+  pool: Pool;
+  info: ProjectConnectionInfo;
+}
 
 export interface TenantContextStore {
   /**
@@ -9,8 +15,8 @@ export interface TenantContextStore {
    * that opens this scope has already run.
    */
   request: AuthedRequest;
-  /** Memoizes pool resolution so repeated queries in one request resolve it once. */
-  poolPromise?: Promise<Pool>;
+  /** Memoizes connection resolution so repeated queries in one request resolve it once. */
+  connectionPromise?: Promise<TenantConnection>;
 }
 
 const storage = new AsyncLocalStorage<TenantContextStore>();
