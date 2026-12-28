@@ -5,6 +5,9 @@ import { AppConfig } from '@/config/app-config.service';
 
 interface WindowEntry { count: number; resetAt: number }
 
+/** Everything that checks a password, or creates an account. */
+const AUTH_PATHS = new Set(['/api/auth/login', '/api/auth/signup', '/api/auth/password']);
+
 @Injectable()
 export class HttpHardeningMiddleware implements NestMiddleware {
   private readonly logger = new Logger('HTTP');
@@ -26,7 +29,7 @@ export class HttpHardeningMiddleware implements NestMiddleware {
     // Not req.path: Express strips the mount path from it, so here it is always "/".
     // Routing ignores case and a trailing slash, so this has to as well.
     const path = (req.originalUrl.split('?')[0] ?? '').toLowerCase().replace(/\/+$/, '');
-    const isAuth = path === '/api/auth/login' || path === '/api/auth/signup';
+    const isAuth = AUTH_PATHS.has(path);
     const limit = isAuth ? this.config.http.authRateLimit : this.config.http.globalRateLimit;
     const key = `${isAuth ? 'auth' : 'global'}:${req.ip}`;
     let entry = this.windows.get(key);

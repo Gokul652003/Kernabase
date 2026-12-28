@@ -4,7 +4,9 @@ import jwt from 'jsonwebtoken';
 import { AppConfig } from '@/config/app-config.service';
 import { RequestPrincipal } from '@/common/http/authed-request';
 
-export type AuthTokenPayload = RequestPrincipal;
+export interface AuthTokenPayload extends RequestPrincipal {
+  sessionVersion: number;
+}
 
 @Injectable()
 export class TokenService {
@@ -16,7 +18,9 @@ export class TokenService {
 
   verify(token: string): AuthTokenPayload {
     try {
-      return jwt.verify(token, this.config.jwtSecret) as AuthTokenPayload;
+      const payload = jwt.verify(token, this.config.jwtSecret) as RequestPrincipal & Partial<AuthTokenPayload>;
+      // Tokens issued before sessions had versions carry none, and belong to version 0.
+      return { userId: payload.userId, email: payload.email, sessionVersion: payload.sessionVersion ?? 0 };
     } catch {
       throw ApplicationError.unauthorized('Invalid or expired token');
     }

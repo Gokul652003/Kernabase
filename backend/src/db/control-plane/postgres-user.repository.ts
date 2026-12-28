@@ -8,12 +8,12 @@ export class PostgresUserRepository implements UserRepository {
   constructor(@Inject(CONTROL_PLANE_POOL) private readonly pool: Pool) {}
 
   async findByEmail(email: string): Promise<StoredUserWithPassword | null> {
-    const { rows } = await this.pool.query<{ id: string; email: string; password_hash: string }>(
-      'SELECT id, email, password_hash FROM _studio.users WHERE email = $1',
+    const { rows } = await this.pool.query<StoredUserWithPassword>(
+      `SELECT id, email, password_hash AS "passwordHash", session_version AS "sessionVersion"
+       FROM _studio.users WHERE email = $1`,
       [email],
     );
-    const row = rows[0];
-    return row ? { id: row.id, email: row.email, passwordHash: row.password_hash } : null;
+    return rows[0] ?? null;
   }
 
   async findById(id: string): Promise<StoredUser | null> {
@@ -33,5 +33,26 @@ export class PostgresUserRepository implements UserRepository {
 
   async deleteById(id: string): Promise<void> {
     await this.pool.query('DELETE FROM _studio.users WHERE id = $1', [id]);
+  }
+
+  async sessionVersion(id: string): Promise<number | null> {
+    const { rows } = await this.pool.query<{ version: number }>(
+      'SELECT session_version AS version FROM _studio.users WHERE id = $1',
+      [id],
+    );
+    return rows[0]?.version ?? null;
+  }
+
+  async changePassword(id: string, currentHash: string, newHash: string): Promise<number | null> {
+    const { rows } = await this.pool.query<{ version: number }>(
+      `UPDATE _studio.users SET password_hash = $3, session_version = session_version + 1
+       WHERE id = $1 AND password_hash = $2 RETURNING session_version AS version`,
+      [id, currentHash, newHash],
+    );
+    return rows[0]?.version ?? null;
+  }
+
+  async endSessions(id: string): Promise<void> {
+    await this.pool.query('UPDATE _studio.users SET session_version = session_version + 1 WHERE id = $1', [id]);
   }
 }

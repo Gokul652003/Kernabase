@@ -50,8 +50,9 @@ services:
       # Databases the studio will provision per account. Each is a real CREATE
       # DATABASE, so this is what bounds disk use when signup is open.
       MAX_MANAGED_PROJECTS_PER_USER: ${MAX_MANAGED_PROJECTS_PER_USER:-3}
-      # Session lifetime. Tokens are stateless and cannot be revoked, so a shorter
-      # value is the only way to bound a leaked one.
+      # Whether strangers may create accounts. Set to false once yours exists.
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
+      # How long a login lasts. Users can end theirs early from the Account page.
       STUDIO_JWT_EXPIRES_IN: ${STUDIO_JWT_EXPIRES_IN:-30d}
     ports:
       - "3001:3001"

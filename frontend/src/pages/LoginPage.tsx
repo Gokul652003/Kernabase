@@ -3,11 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Database, Loader2 } from 'lucide-react';
 import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
+import { useSignupEnabled } from '../hooks/useSignupEnabled';
 import { ApiError } from '../lib/api';
 
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const signupEnabled = useSignupEnabled();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -77,12 +79,14 @@ export function LoginPage() {
           </form>
         </div>
 
-        <p className="mt-4 text-center text-xs text-text-subtle">
-          Don't have an account?{' '}
-          <Link to="/signup" className="text-accent hover:brightness-110">
-            Sign up
-          </Link>
-        </p>
+        {signupEnabled && (
+          <p className="mt-4 text-center text-xs text-text-subtle">
+            Don't have an account?{' '}
+            <Link to="/signup" className="text-accent hover:brightness-110">
+              Sign up
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );

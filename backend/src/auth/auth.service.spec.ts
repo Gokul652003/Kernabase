@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { AuthService } from '@/auth/auth.service';
 import { ApplicationError } from '@/common/errors/application.error';
 import type { StoredUser, StoredUserWithPassword, UserRepository } from '@/db/control-plane/control-plane.ports';
+import type { AppConfig } from '@/config/app-config.service';
 import type { TokenService } from '@/auth/token.service';
 
 function build(overrides: {
@@ -18,7 +19,7 @@ function build(overrides: {
     ...overrides.users,
   } as UserRepository;
   const tokens = { issue: (payload: { userId: string }) => `token:${payload.userId}`, ...overrides.tokens } as TokenService;
-  return { service: new AuthService(users, tokens), users, tokens };
+  return { service: new AuthService(users, tokens, { allowSignup: true } as AppConfig), users, tokens };
 }
 
 test('login authenticates through the repository interface, with no database', async () => {
@@ -26,7 +27,7 @@ test('login authenticates through the repository interface, with no database', a
   const { service } = build({
     users: {
       findByEmail: async (email: string) =>
-        email === 'user@example.com' ? { id: 'user-1', email, passwordHash } : null,
+        email === 'user@example.com' ? { id: 'user-1', email, passwordHash, sessionVersion: 0 } : null,
     },
   });
 
@@ -39,7 +40,7 @@ test('login rejects an unknown user and a wrong password identically', async () 
   const passwordHash = await bcrypt.hash('correct-password', 4);
   const { service: unknownUser } = build();
   const { service: wrongPassword } = build({
-    users: { findByEmail: async (email: string) => ({ id: 'user-1', email, passwordHash }) },
+    users: { findByEmail: async (email: string) => ({ id: 'user-1', email, passwordHash, sessionVersion: 0 }) },
   });
 
   await assert.rejects(() => unknownUser.login('missing@example.com', 'password'), /Invalid email or password/);
@@ -56,7 +57,7 @@ test('login raises a transport-neutral unauthorized error', async () => {
 
 test('signup refuses an address that is already registered', async () => {
   const { service } = build({
-    users: { findByEmail: async (email: string) => ({ id: 'user-1', email, passwordHash: 'x' }) },
+    users: { findByEmail: async (email: string) => ({ id: 'user-1', email, passwordHash: 'x', sessionVersion: 0 }) },
   });
   await assert.rejects(() => service.signup('taken@example.com', 'password123'), /Email already registered/);
 });

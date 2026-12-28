@@ -4,12 +4,14 @@ import { initialMigration } from '@/db/migrations/001-initial';
 import { controlPlaneIndexesMigration } from '@/db/migrations/002-control-plane-indexes';
 import { revokePublicTenantConnectMigration } from '@/db/migrations/003-revoke-public-tenant-connect';
 import { revokePublicSharedConnectMigration } from '@/db/migrations/004-revoke-public-shared-connect';
+import { sessionVersionMigration } from '@/db/migrations/005-session-version';
 
 const MIGRATIONS = [
   { version: 1, name: 'initial', sql: initialMigration },
   { version: 2, name: 'control-plane-indexes', sql: controlPlaneIndexesMigration },
   { version: 3, name: 'revoke-public-tenant-connect', sql: revokePublicTenantConnectMigration },
   { version: 4, name: 'revoke-public-shared-connect', sql: revokePublicSharedConnectMigration },
+  { version: 5, name: 'session-version', sql: sessionVersionMigration },
 ];
 
 @Injectable()

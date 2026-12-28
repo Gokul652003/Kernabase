@@ -15,7 +15,7 @@ import type {
   SqlResult,
   TableInfo,
 } from '../types';
-import { clearToken, getToken } from './auth';
+import { endSession, getToken } from './auth';
 
 export class ApiError extends Error {
   status: number;
@@ -38,7 +38,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const text = await res.text();
   const data = text ? JSON.parse(text) : undefined;
   if (!res.ok) {
-    if (res.status === 401) clearToken();
+    if (res.status === 401 && token) endSession(token);
     const message = Array.isArray(data?.message) ? data.message.join('; ') : data?.message;
     throw new ApiError(message || `Request failed: ${res.status}`, res.status);
   }
@@ -65,6 +65,16 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
+
+  authConfig: () => request<{ signupEnabled: boolean }>('/auth/config'),
+
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ token: string }>('/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+
+  logoutEverywhere: () => request<void>('/auth/logout-all', { method: 'POST' }),
 
   me: () => request<AuthUser>('/auth/me'),
 

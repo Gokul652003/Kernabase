@@ -7,6 +7,7 @@ import { RequireAuth } from './components/RequireAuth.tsx';
 import { AuthProvider, useAuth } from './context/AuthContext.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { SignupPage } from './pages/SignupPage.tsx';
+import { AccountPage } from './pages/AccountPage.tsx';
 import { DashboardPage } from './pages/DashboardPage.tsx';
 import { ProjectPage } from './pages/ProjectPage.tsx';
 import { ProjectSettingsPage } from './pages/ProjectSettingsPage.tsx';
@@ -29,6 +30,14 @@ function AppRoutes() {
         element={
           <RequireAuth>
             <DashboardPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/account"
+        element={
+          <RequireAuth>
+            <AccountPage />
           </RequireAuth>
         }
       />
