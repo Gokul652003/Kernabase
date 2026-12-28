@@ -32,6 +32,9 @@ export function SidePanel({ title, onClose, children, footer, widthClassName = '
         onClick={onClose}
       />
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className={`relative flex h-full ${widthClassName} max-w-full flex-col border-l border-border bg-bg shadow-2xl transition-transform duration-200 ease-out ${
           shown ? 'translate-x-0' : 'translate-x-full'
         }`}

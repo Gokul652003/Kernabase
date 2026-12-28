@@ -131,6 +131,7 @@ export function RowFormPanel({ mode, columns, initialRow, onClose, onSubmit }: R
                 <label className="relative inline-flex cursor-pointer items-center">
                   <input
                     type="checkbox"
+                    aria-label={c.column_name}
                     checked={checked}
                     onChange={(e) => update(c.column_name, String(e.target.checked))}
                     className="peer sr-only"
@@ -144,7 +145,7 @@ export function RowFormPanel({ mode, columns, initialRow, onClose, onSubmit }: R
           return (
             <div key={c.column_name} className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <label className="flex items-center gap-1.5 text-text-subtle">
+                <label htmlFor={`field-${c.column_name}`} className="flex items-center gap-1.5 text-text-subtle">
                   {c.is_primary_key && <KeyRound size={11} className="text-accent" />}
                   {c.column_name}
                   {mode === 'insert' && c.is_nullable === 'NO' && !c.column_default && !c.is_identity && (
@@ -172,6 +173,7 @@ export function RowFormPanel({ mode, columns, initialRow, onClose, onSubmit }: R
                 </div>
               ) : c.data_type.toLowerCase().includes('json') ? (
                 <textarea
+                  id={`field-${c.column_name}`}
                   autoFocus={auto && overridden}
                   value={values[c.column_name] ?? ''}
                   onChange={(e) => update(c.column_name, e.target.value)}
@@ -181,6 +183,7 @@ export function RowFormPanel({ mode, columns, initialRow, onClose, onSubmit }: R
                 />
               ) : (
                 <input
+                  id={`field-${c.column_name}`}
                   autoFocus={auto && overridden}
                   value={values[c.column_name] ?? ''}
                   onChange={(e) => update(c.column_name, e.target.value)}
