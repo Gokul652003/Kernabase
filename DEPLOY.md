@@ -166,6 +166,7 @@ token hash, so give the API its own role:
 ```sql
 CREATE ROLE studio_app LOGIN PASSWORD 'a-new-strong-password' CREATEDB CREATEROLE;
 REVOKE ALL ON DATABASE mydb FROM PUBLIC;
+REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC;
 GRANT CONNECT ON DATABASE mydb TO studio_app;
 GRANT ALL ON SCHEMA _studio TO studio_app;
 GRANT ALL ON ALL TABLES IN SCHEMA _studio TO studio_app;
