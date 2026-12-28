@@ -1,10 +1,20 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { Pool, QueryResult, QueryResultRow } from 'pg';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Client, Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { ApplicationError } from '@/common/errors/application.error';
+import { AppConfig } from '@/config/app-config.service';
 import { ConnectionRegistry } from '@/db/tenant/connection-registry.service';
 import { PROJECT_CONNECTION_READER, ProjectConnectionReader, ProjectDatabase } from '@/db/tenant/database.ports';
+import { runGuarded } from '@/db/tenant/guarded-query';
 import { getTenantContext } from '@/db/tenant/tenant-context';
 import { quoteIdentifier } from '@/db/sql.util';
+
+type GuardedRun = <T extends QueryResultRow = QueryResultRow>(
+  text: string, params?: unknown[], maxRows?: number,
+) => Promise<QueryResult<T>>;
+
+// Lets PostgreSQL's own statement_timeout fire first: its error is more precise, and it
+// leaves the connection usable.
+const TIMEOUT_GRACE_MS = 2000;
 
 /**
  * Routes queries to the tenant database of the project in the current request.
@@ -15,9 +25,12 @@ import { quoteIdentifier } from '@/db/sql.util';
  */
 @Injectable()
 export class TenantDatabaseService implements ProjectDatabase {
+  private readonly logger = new Logger(TenantDatabaseService.name);
+
   constructor(
     private readonly registry: ConnectionRegistry,
     @Inject(PROJECT_CONNECTION_READER) private readonly projects: ProjectConnectionReader,
+    private readonly config: AppConfig,
   ) {}
 
   private resolvePool(): Promise<Pool> {
@@ -42,8 +55,11 @@ export class TenantDatabaseService implements ProjectDatabase {
   }
 
   async query<T extends QueryResultRow = QueryResultRow>(text: string, params?: unknown[]): Promise<QueryResult<T>> {
-    const pool = await this.resolvePool();
-    return pool.query<T>(text, params as unknown[]);
+    return this.withClient((run) => run<T>(text, params));
+  }
+
+  async runScript(text: string, maxRows: number): Promise<QueryResult> {
+    return this.withClient((run) => run(text, undefined, maxRows), { discard: true });
   }
 
   quoteIdent(name: string): string {
@@ -51,22 +67,67 @@ export class TenantDatabaseService implements ProjectDatabase {
   }
 
   async transaction<T>(work: (tx: Pick<ProjectDatabase, 'query' | 'quoteIdent'>) => Promise<T>): Promise<T> {
+    return this.withClient(async (run) => {
+      await run('BEGIN');
+      try {
+        const result = await work({ query: (text, params) => run(text, params), quoteIdent: (name: string) => quoteIdentifier(name) });
+        await run('COMMIT');
+        return result;
+      } catch (error) {
+        await run('ROLLBACK').catch(() => {});
+        throw error;
+      }
+    });
+  }
+
+  /** Lends out one connection whose every query is time- and size-limited. */
+  private async withClient<T>(work: (run: GuardedRun) => Promise<T>, options?: { discard: boolean }): Promise<T> {
     const pool = await this.resolvePool();
     const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      const result = await work({
-        query: <R extends QueryResultRow = QueryResultRow>(text: string, params?: unknown[]) =>
-          client.query<R>(text, params as unknown[]),
-        quoteIdent: (name: string) => quoteIdentifier(name),
+    let broken = false;
+    // A checked-out client has no 'error' listener of its own, and an unhandled one would
+    // end the process.
+    const onError = () => { broken = true; };
+    client.on('error', onError);
+
+    const run: GuardedRun = <R extends QueryResultRow>(text: string, params?: unknown[], maxRows?: number) => {
+      if (broken) return Promise.reject(new Error('The database connection was closed'));
+      return runGuarded<R>(client, text, params, {
+        timeoutMs: this.config.tenantStatementTimeoutMs + TIMEOUT_GRACE_MS,
+        // The wire format can be somewhat larger than the JSON it becomes.
+        maxBytes: this.config.sqlMaxResponseBytes * 2,
+        maxRows,
+      }, () => { void this.terminate(pool, client); }).catch((error: unknown) => {
+        // Only a limit raises these here, and it has already destroyed the socket.
+        if (error instanceof ApplicationError) broken = true;
+        throw error;
       });
-      await client.query('COMMIT');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw error;
+    };
+
+    try {
+      return await work(run);
     } finally {
-      client.release();
+      const discard = broken || options?.discard === true;
+      if (!discard) client.off('error', onError);
+      client.release(discard);
+    }
+  }
+
+  /**
+   * Ends a backend from a second connection. Terminate rather than cancel, because a
+   * query can catch a cancellation and carry on.
+   */
+  private async terminate(pool: Pool, client: PoolClient): Promise<void> {
+    const { processID } = client as unknown as { processID: number };
+    const killer = new Client(pool.options);
+    killer.on('error', () => {});
+    try {
+      await killer.connect();
+      await killer.query('SELECT pg_terminate_backend($1)', [processID]);
+    } catch (error) {
+      this.logger.error(`Could not stop overrunning query (pid ${processID}): ${(error as Error).message}`);
+    } finally {
+      await killer.end().catch(() => {});
     }
   }
 }
