@@ -6,6 +6,7 @@ export interface RequestPrincipal {
   email: string;
 }
 
-export interface AuthedRequest extends Request {
+// Express 5 types a parameter as possibly a list, which only wildcard routes produce.
+export interface AuthedRequest extends Request<Record<string, string>> {
   user?: RequestPrincipal;
 }
