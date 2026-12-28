@@ -10,10 +10,7 @@ export class SqlService implements SqlApplication {
 
   async run(query: string): Promise<SqlResult> {
     try {
-      const result = await this.db.query(query);
-      if (result.rows.length > this.config.sqlMaxRows) {
-        throw ApplicationError.payloadTooLarge(`Query returned more than ${this.config.sqlMaxRows} rows; add a LIMIT clause`);
-      }
+      const result = await this.db.runScript(query, this.config.sqlMaxRows);
       const responseBytes = Buffer.byteLength(JSON.stringify(result.rows));
       if (responseBytes > this.config.sqlMaxResponseBytes) {
         throw ApplicationError.payloadTooLarge(`Query response exceeds ${this.config.sqlMaxResponseBytes} bytes`);

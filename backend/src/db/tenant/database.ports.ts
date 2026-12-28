@@ -18,6 +18,13 @@ export interface ProjectConnectionReader {
 
 export interface ProjectDatabase {
   query<T extends QueryResultRow = QueryResultRow>(text: string, params?: unknown[]): Promise<QueryResult<T>>;
+  /**
+   * Runs SQL written by the user, possibly several statements, returning the last result.
+   *
+   * It gets a connection nothing else will use: session state it leaves behind (SET,
+   * SET ROLE, an open transaction, temporary tables) must not reach later queries.
+   */
+  runScript(text: string, maxRows: number): Promise<QueryResult>;
   quoteIdent(name: string): string;
   /**
    * Runs `work` inside a single transaction on one connection, rolling back on throw.

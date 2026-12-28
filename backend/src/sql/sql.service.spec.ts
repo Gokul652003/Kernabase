@@ -13,6 +13,7 @@ function config(overrides: Partial<AppConfig> = {}): AppConfig {
 function db(result: Partial<QueryResult> | (() => never)): ProjectDatabase {
   return {
     query: async () => (typeof result === 'function' ? result() : result) as QueryResult,
+    runScript: async () => (typeof result === 'function' ? result() : result) as QueryResult,
     quoteIdent: (name: string) => `"${name}"`,
     transaction: async (work) => work({
       query: async () => (typeof result === 'function' ? result() : result) as QueryResult,
@@ -26,12 +27,15 @@ test('a successful query returns rows, field names and a row count', async () =>
   assert.deepEqual(await service.run('SELECT 1'), { rows: [{ id: 1 }], fields: ['id'], rowCount: 1 });
 });
 
-test('an oversized row count is refused rather than streamed to the browser', async () => {
-  const service = new SqlService(db({ rows: [{}, {}, {}], fields: [], rowCount: 3 }), config());
-  await assert.rejects(
-    () => service.run('SELECT *'),
-    (error: unknown) => error instanceof ApplicationError && error.code === 'payload_too_large',
-  );
+test('the configured row limit is enforced while the query runs', async () => {
+  let limit: number | undefined;
+  const database = db({ rows: [], fields: [], rowCount: 0 });
+  database.runScript = async (_text, maxRows) => {
+    limit = maxRows;
+    return { rows: [], fields: [], rowCount: 0 } as unknown as QueryResult;
+  };
+  await new SqlService(database, config()).run('SELECT *');
+  assert.equal(limit, 2);
 });
 
 test('an oversized serialized response is refused even when the row count is small', async () => {
