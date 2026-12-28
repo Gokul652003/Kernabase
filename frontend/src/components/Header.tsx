@@ -135,7 +135,9 @@ export function Header({
           <Settings size={15} />
         </Link>
         <div className="hidden h-4 w-px bg-border md:block" />
-        <span className="hidden text-xs text-text-subtle lg:inline">{userEmail}</span>
+        <Link to="/account" title="Account" className="hidden text-xs text-text-subtle hover:text-text lg:inline">
+          {userEmail}
+        </Link>
         <button
           onClick={onLogout}
           className="flex h-9 w-9 items-center justify-center rounded-md text-text-subtle md:h-7 md:w-7 transition-colors hover:bg-overlay-3 hover:text-text"

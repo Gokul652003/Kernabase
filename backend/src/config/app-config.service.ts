@@ -64,6 +64,11 @@ export class AppConfig {
   };
   readonly tenantStatementTimeoutMs = this.integer('TENANT_STATEMENT_TIMEOUT_MS', 15000);
   /**
+   * Whether strangers may create accounts. Turn it off once your own accounts exist on a
+   * server that is reachable from the internet; existing accounts keep working.
+   */
+  readonly allowSignup = this.flag('ALLOW_SIGNUP', true);
+  /**
    * How many databases one account may have the studio provision for it.
    *
    * Each managed project is a real CREATE DATABASE on this server, so without a cap an

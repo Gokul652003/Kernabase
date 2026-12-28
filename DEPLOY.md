@@ -100,6 +100,16 @@ TENANT_POOL_CONNECTION_BUDGET=40
 Leave `ALLOW_PRIVATE_DATABASE_HOSTS=false`. On a shared server it is what stops one user
 pointing the studio at the control plane or scanning the internal network.
 
+### Closing signup
+
+Anyone who can open the site can create an account and provision databases. Once your own
+account exists, set this in `.env` and run `docker compose up -d` with the same `-f` files
+you deploy with. Existing accounts keep working.
+
+```
+ALLOW_SIGNUP=false
+```
+
 ## 2b. If the server already runs a web server
 
 Check before starting — a second process cannot bind ports 80 and 443:
@@ -230,8 +240,8 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml exec db psql -U 
 - **No TLS to tenant databases.** The backend connects to user-supplied databases without
   SSL, so hosted providers that require it (Supabase, Neon, RDS with `rds.force_ssl`)
   cannot be added. Managed projects are unaffected — they are local to this server.
-- **Sessions cannot be revoked.** Tokens are stateless and valid for 30 days; logging out
-  only clears the browser copy. Shorten `STUDIO_JWT_EXPIRES_IN` if that matters.
+- **A forgotten password cannot be reset by email.** Users can change a password they know
+  under Account. Changing it, or using "Log out everywhere", ends existing sessions at once.
 - **Rate limits are per instance.** One replica is assumed. Behind a load balancer,
   enforce limits at the ingress as well.
 - **Single host.** No replication or failover; the backup above is the recovery plan.

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Database, LogOut, Plus } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { CircleUserRound, Database, LogOut, Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/Toast';
 import { NewProjectPanel } from '../components/NewProjectPanel';
@@ -99,7 +99,15 @@ export function DashboardPage() {
           <span className="text-sm font-medium tracking-tight text-text">Kernabase</span>
         </div>
         <div className="flex items-center gap-3">
-          <span className="hidden text-xs text-text-subtle sm:inline">{user?.email}</span>
+          <Link
+            to="/account"
+            title="Account"
+            aria-label="Account"
+            className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-text-dim transition-colors hover:bg-overlay-3 hover:text-text"
+          >
+            <CircleUserRound size={15} />
+            <span className="hidden sm:inline">{user?.email}</span>
+          </Link>
           <ThemeSwitcher preference={preference} resolvedTheme={resolvedTheme} onChange={setPreference} />
           <button
             onClick={handleLogout}

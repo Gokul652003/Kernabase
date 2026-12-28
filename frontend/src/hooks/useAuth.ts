@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import { clearToken, getToken, setToken } from '../lib/auth';
+import { clearToken, getToken, SESSION_ENDED, setToken } from '../lib/auth';
 import type { AuthUser } from '../types';
 
 export function useAuthState() {
@@ -32,6 +32,13 @@ export function useAuthState() {
     };
   }, []);
 
+  // Cancelled from another device: dropping the user sends protected pages to the login form.
+  useEffect(() => {
+    const onEnded = () => setUser(null);
+    window.addEventListener(SESSION_ENDED, onEnded);
+    return () => window.removeEventListener(SESSION_ENDED, onEnded);
+  }, []);
+
   const login = useCallback(async (email: string, password: string) => {
     const res = await api.login(email, password);
     setToken(res.token);
@@ -49,5 +56,16 @@ export function useAuthState() {
     setUser(null);
   }, []);
 
-  return { user, loading, login, signup, logout };
+  const changePassword = useCallback(async (current: string, next: string) => {
+    const res = await api.changePassword(current, next);
+    setToken(res.token);
+  }, []);
+
+  const logoutEverywhere = useCallback(async () => {
+    await api.logoutEverywhere();
+    clearToken();
+    setUser(null);
+  }, []);
+
+  return { user, loading, login, signup, logout, changePassword, logoutEverywhere };
 }

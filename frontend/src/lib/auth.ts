@@ -28,3 +28,16 @@ export function clearToken(): void {
     // ignore
   }
 }
+
+/** Fired when the server stops accepting this browser's login. */
+export const SESSION_ENDED = 'kernabase:session-ended';
+
+/**
+ * Drops a login the server has refused. Ignored if a newer one has replaced it, since a
+ * request sent just before a password change can be answered just after it.
+ */
+export function endSession(refusedToken: string): void {
+  if (getToken() !== refusedToken) return;
+  clearToken();
+  window.dispatchEvent(new Event(SESSION_ENDED));
+}

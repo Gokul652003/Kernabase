@@ -3,11 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Database, Loader2 } from 'lucide-react';
 import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
+import { useSignupEnabled } from '../hooks/useSignupEnabled';
 import { ApiError } from '../lib/api';
 
 export function SignupPage() {
   const { signup } = useAuth();
   const navigate = useNavigate();
+  const signupEnabled = useSignupEnabled();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -41,45 +43,51 @@ export function SignupPage() {
 
         <div className="rounded-lg border border-border bg-surface p-6 shadow-sm">
           <h1 className="mb-1 text-base font-medium text-text">Create an account</h1>
-          <p className="mb-5 text-xs text-text-subtle">Start managing your Postgres projects.</p>
+          <p className={`text-xs text-text-subtle ${signupEnabled ? 'mb-5' : ''}`}>
+            {signupEnabled
+              ? 'Start managing your Postgres projects.'
+              : 'New accounts are turned off on this server. Ask whoever runs it for access.'}
+          </p>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <div>
-              <label htmlFor="email" className="mb-1 block text-xs text-text-dim">Email</label>
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                required
-                autoFocus
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full rounded-md border border-border-strong bg-bg px-3 py-2 text-sm text-text outline-none focus:border-accent"
-              />
-            </div>
-            <div>
-              <label htmlFor="password" className="mb-1 block text-xs text-text-dim">Password</label>
-              <PasswordInput
-                id="password"
-                value={password}
-                onChange={setPassword}
-                placeholder="At least 8 characters"
-                autoComplete="new-password"
-              />
-            </div>
+          {signupEnabled && (
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              <div>
+                <label htmlFor="email" className="mb-1 block text-xs text-text-dim">Email</label>
+                <input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  autoFocus
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full rounded-md border border-border-strong bg-bg px-3 py-2 text-sm text-text outline-none focus:border-accent"
+                />
+              </div>
+              <div>
+                <label htmlFor="password" className="mb-1 block text-xs text-text-dim">Password</label>
+                <PasswordInput
+                  id="password"
+                  value={password}
+                  onChange={setPassword}
+                  placeholder="At least 8 characters"
+                  autoComplete="new-password"
+                />
+              </div>
 
-            {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+              {error && <p role="alert" className="text-xs text-danger">{error}</p>}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="mt-1 flex items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-2 text-sm font-medium text-accent-fg shadow-sm transition hover:brightness-110 disabled:opacity-50"
-            >
-              {submitting && <Loader2 size={14} className="animate-spin" />}
-              {submitting ? 'Creating account…' : 'Create account'}
-            </button>
-          </form>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="mt-1 flex items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-2 text-sm font-medium text-accent-fg shadow-sm transition hover:brightness-110 disabled:opacity-50"
+              >
+                {submitting && <Loader2 size={14} className="animate-spin" />}
+                {submitting ? 'Creating account…' : 'Create account'}
+              </button>
+            </form>
+          )}
         </div>
 
         <p className="mt-4 text-center text-xs text-text-subtle">

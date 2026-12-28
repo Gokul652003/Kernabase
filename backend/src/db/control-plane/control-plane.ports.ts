@@ -14,6 +14,7 @@ export interface StoredUser {
 
 export interface StoredUserWithPassword extends StoredUser {
   passwordHash: string;
+  sessionVersion: number;
 }
 
 export interface UserRepository {
@@ -21,6 +22,14 @@ export interface UserRepository {
   findById(id: string): Promise<StoredUser | null>;
   createUser(email: string, passwordHash: string): Promise<StoredUser>;
   deleteById(id: string): Promise<void>;
+  /** The version a login token must carry to be accepted, or null if the user is gone. */
+  sessionVersion(id: string): Promise<number | null>;
+  /**
+   * Replaces the password and ends every session, returning the new session version.
+   * Null if `currentHash` is no longer the stored one, so a racing change cannot be undone.
+   */
+  changePassword(id: string, currentHash: string, newHash: string): Promise<number | null>;
+  endSessions(id: string): Promise<void>;
 }
 
 export interface ProjectRecord {
